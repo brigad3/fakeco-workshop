@@ -32,7 +32,7 @@ One exception: the support, operations and compliance endpoints of `concierge-ap
 
 ## Internal HTTP routes
 
-Tool backends (the main thread writes these): `portfolio-service` (`GET /v1/portfolio/breakdown`, `GET /v1/accounts/{account_id}/assets`, `GET /v1/accounts/{account_id}/assets/{asset_id}/valuation`, `POST /v1/rebalance/proposals`, `POST /v1/rebalance/proposals/{id}/apply`), `trades-service` (`GET /v1/trades`, `POST /v1/trades`, `POST /v1/trades/{id}/changes`, `POST /v1/trades/{id}/changes/apply`, `POST /v1/trades/{id}/submit`, `POST /v1/trades/{id}/cancel`), `transfers-service` (`POST /v1/transfers/proposals`, `POST /v1/transfers`, `POST /v1/transfers/{id}/decision`), `ticket-status-service` (`GET` and `PUT /v1/tickets/{id}`).
+Tool backends (the main thread writes these): `portfolio-service` (`GET /v1/portfolio/breakdown`, `GET /v1/accounts/{account_id}/assets`, `GET /v1/accounts/{account_id}/assets/{asset_id}/valuation`, `POST /v1/accounts/{account_id}/positions`, `POST /v1/rebalance/proposals`, `POST /v1/rebalance/proposals/{id}/apply`), `trades-service` (`GET /v1/trades`, `POST /v1/trades`, `POST /v1/trades/{id}/changes`, `POST /v1/trades/{id}/changes/apply`, `POST /v1/trades/{id}/submit`, `POST /v1/trades/{id}/cancel`), `transfers-service` (`POST /v1/transfers/proposals`, `POST /v1/transfers`, `POST /v1/transfers/{id}/decision`), `ticket-status-service` (`GET` and `PUT /v1/tickets/{id}`).
 
 Back office:
 
