@@ -1,17 +1,15 @@
 """The agent services. concierge-orchestrator runs the Concierge (POST /v1/chat); each specialist service runs one specialist (POST /v1/ask)."""
-import asyncio, datetime as dt, hashlib
+import datetime as dt, hashlib
 
 from fastapi import Request
 from opentelemetry import trace
 from pydantic import BaseModel
 
 from .. import config, faults
-from ..app import ClientGone, create_app, or_disconnect
-from . import cards, evals, loop, policies, tools
+from ..app import create_app, or_disconnect
+from . import cards, evals, loop, tools
 
 HISTORY_MESSAGES = 20
-MAX_OUTLIVING = 3   # valuation runs that go on after their caller hung up, at a time, per pod; past that a run stops with its caller
-_outliving = set()
 
 
 class Customer(BaseModel):
@@ -90,27 +88,10 @@ def build():
 
         @app.post("/v1/ask")
         async def ask(body: Ask, request: Request):
-            started = []
             agent = tools.specialist(service)
-            run = loop.run(agent, [{"role": "user", "content": body.question}], _base(body.conversation_id, body.customer), on_start=started.append)
-            if agent.name == "PortfolioSpecialist" and policies.intent(body.question)[0] == "valuation":
-                # a valuation run, as in a real agent server: when the caller hangs up (the customer gave up, or the Concierge stopped waiting), the run
-                # goes on to the end, valuing assets and paying for model calls nobody reads. It ends after the request that started it.
-                task = asyncio.create_task(run)
-                try:
-                    res = await or_disconnect(request, asyncio.shield(task))
-                except ClientGone:
-                    if len(_outliving) >= MAX_OUTLIVING:   # enough runs already go on for nobody: this one stops as any other does
-                        task.cancel()
-                        await asyncio.gather(task, return_exceptions=True)
-                    else:
-                        _outliving.add(task)
-                        task.add_done_callback(lambda t: (_outliving.discard(t), t.cancelled() or t.exception()))
-                        if started:
-                            started[0].set_attribute("app.outlived_cancelled_parent", True)
-                    raise
-            else:
-                res = await or_disconnect(request, run)
+            # every run stops with its caller, valuations too: when the caller hangs up (the customer gave up, or the Concierge stopped waiting),
+            # or_disconnect cancels the run, so it makes no more model calls for an answer nobody reads.
+            res = await or_disconnect(request, loop.run(agent, [{"role": "user", "content": body.question}], _base(body.conversation_id, body.customer)))
             found = [] if res.error or res.outcome == "agent_bug" else res.cards + cards.from_answer(res.answer)
             return {"answer": res.answer, "cards": found, "outcome": res.outcome, "tool_calls": res.calls,
                     "error": {"type": res.error[0], "message": res.error[1]} if res.error else None}
